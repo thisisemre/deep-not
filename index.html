@@ -97,10 +97,27 @@ h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;letter-spaci
 .txt{white-space:pre-line;background:#f4f1e8;color:#222;border-radius:8px;padding:18px 20px;margin-top:10px;font-size:15px;line-height:1.65}
 .page .meta-row{display:flex;flex-direction:column}
 </style>
-<div class="reader-box" id="oku"><p class="hint">← Sayfa çevirmek için yana kaydır →</p><main class="reader" id="okuyucu" aria-label="Bülten sayfaları" tabindex="0"></main></div>
+<style>
+.reader-box{display:none;position:fixed;inset:0;z-index:40;margin:0;max-width:none;background:var(--bg);overflow-y:auto;overscroll-behavior:contain}
+body.reading .reader-box{display:block}
+body.reading{overflow:hidden}
+.rbar{position:sticky;top:0;left:0;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(43,45,47,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.rbar button{border:0;font:800 14px Nunito,sans-serif;border-radius:99px;padding:9px 14px;cursor:pointer}
+.rbar .back{background:var(--lime);color:#1b2a12}
+.rbar .toc-btn{background:var(--bg2);color:var(--ink);margin-left:auto}
+.rbar .rt{font-family:"Lilita One";color:var(--lime);font-size:18px;white-space:nowrap}
+@media(max-width:420px){.rbar .rt{display:none}}
+.reader-box .hint{margin:12px 0 8px}
+.reader-box .reader{max-width:1000px;margin:0 auto}
+</style>
+<div class="reader-box" id="oku" role="dialog" aria-modal="true" aria-label="Bülten okuyucu">
+  <div class="rbar"><button class="back" id="exitRead">‹ Ana sayfa</button><span class="rt">DEEP NOT</span><button class="toc-btn" id="tocRead">İçindekiler</button></div>
+  <p class="hint">← Sayfa çevirmek için yana kaydır →</p>
+  <main class="reader" id="okuyucu" aria-label="Bülten sayfaları" tabindex="0"></main>
+</div>
 
 <style>
-.dock{position:fixed;right:16px;bottom:16px;z-index:25;display:flex;align-items:center;gap:4px;background:rgba(30,32,34,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:99px;padding:5px;opacity:0;pointer-events:none;transition:opacity .25s}
+.dock{position:fixed;right:16px;bottom:16px;z-index:45;display:flex;align-items:center;gap:4px;background:rgba(30,32,34,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:99px;padding:5px;opacity:0;pointer-events:none;transition:opacity .25s}
 .dock.on{opacity:1;pointer-events:auto}
 .dock button{width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
 .dock button:hover{background:var(--bg2)}
@@ -163,16 +180,32 @@ R.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{
 /* sayfa göstergesi */
 const dock=document.getElementById('dock'),pnum=document.getElementById('pnum');
 let cur=1;
-const setCur=()=>{const n=Math.round(R.scrollLeft/R.clientWidth)+1;if(n!==cur){cur=Math.max(1,Math.min(N,n));pnum.textContent=cur+' / '+N;}};
-R.addEventListener('scroll',()=>requestAnimationFrame(setCur),{passive:true});
-const readerIO=new IntersectionObserver(es=>es.forEach(e=>dock.classList.toggle('on',e.isIntersecting)),{threshold:0});
-readerIO.observe(R);
 const box=document.getElementById('oku');
+const reading=()=>document.body.classList.contains('reading');
+const setCur=()=>{if(!reading())return;const n=Math.max(1,Math.min(N,Math.round(R.scrollLeft/R.clientWidth)+1));if(n!==cur){cur=n;pnum.textContent=cur+' / '+N;try{history.replaceState(null,'','#s'+cur)}catch(_){}}};
+R.addEventListener('scroll',()=>requestAnimationFrame(setCur),{passive:true});
 const go=(n,smooth=true)=>{n=Math.max(1,Math.min(N,n));R.scrollTo({left:(n-1)*R.clientWidth,behavior:smooth?'smooth':'auto'});};
-const fromHash=()=>{const m=location.hash.match(/^#s(\d+)$/);if(m){go(+m[1],false);box.scrollIntoView({block:'start'});}};
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#s"]');if(!a)return;e.preventDefault();const n=+a.getAttribute('href').slice(2);box.scrollIntoView({block:'start',behavior:'smooth'});go(n,false);try{history.replaceState(null,'','#s'+n)}catch(_){}});
-addEventListener('hashchange',fromHash);fromHash();
-addEventListener('resize',()=>go(cur,false));
+/* okuma modu: aç / kapat */
+function openReader(n){
+ n=Math.max(1,Math.min(N,n||1));
+ document.body.classList.add('reading');dock.classList.add('on');
+ cur=n;pnum.textContent=n+' / '+N;box.scrollTop=0;
+ requestAnimationFrame(()=>go(n,false));
+ if(location.hash!=='#s'+n){try{history.pushState(null,'','#s'+n)}catch(_){}}
+}
+function closeReader(target){
+ if(!reading())return;
+ document.body.classList.remove('reading');dock.classList.remove('on');
+ try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
+ const t=document.getElementById(target||'icindekiler');if(t)t.scrollIntoView({block:'start'});
+}
+document.getElementById('exitRead').onclick=()=>closeReader('kapak');
+document.getElementById('tocRead').onclick=()=>closeReader('icindekiler');
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#s"]');if(!a)return;e.preventDefault();openReader(+a.getAttribute('href').slice(2));});
+/* telefonun geri tuşu okuma modundan çıkarır */
+const fromHash=()=>{const m=location.hash.match(/^#s(\d+)$/);if(m){if(!reading())openReader(+m[1]);else if(+m[1]!==cur)go(+m[1],false);}else closeReader();};
+addEventListener('hashchange',fromHash);addEventListener('popstate',fromHash);fromHash();
+addEventListener('resize',()=>{if(reading())go(cur,false);});
 document.getElementById('prev').onclick=()=>go(cur-1);
 document.getElementById('next').onclick=()=>go(cur+1);
 
@@ -191,7 +224,8 @@ document.getElementById('lbPrev').onclick=()=>openLb(lp-1);
 document.getElementById('lbNext').onclick=()=>openLb(lp+1);
 addEventListener('keydown',e=>{
  if(lb.classList.contains('on')){if(e.key==='Escape')closeLb();if(e.key==='ArrowLeft')openLb(lp-1);if(e.key==='ArrowRight')openLb(lp+1);return;}
- if(e.target.closest('input,textarea'))return;
+ if(!reading()||e.target.closest('input,textarea'))return;
+ if(e.key==='Escape')closeReader('kapak');
  if(e.key==='ArrowLeft')go(cur-1);if(e.key==='ArrowRight')go(cur+1);
 });
 </script>
