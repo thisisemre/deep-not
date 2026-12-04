@@ -138,9 +138,7 @@ body.reading .rd{display:flex}
   <div class="rbody"><div class="reader" id="reader" tabindex="0" aria-label="Sayfalar, yana kaydır"></div></div>
   <div class="rfoot">
     <button class="pill nav" id="prev" aria-label="Önceki sayfa">‹</button>
-    <button class="pill" id="txtBtn">≡ <span class="lbl">Metin</span></button>
     <button class="pill" id="zoomBtn">⤢ <span class="lbl">Büyüt</span></button>
-    <button class="pill" id="shareBtn">↗ <span class="lbl">Paylaş</span></button>
     <button class="pill nav" id="next" aria-label="Sonraki sayfa">›</button>
   </div>
   <div class="hint" id="hint">← Sayfa çevirmek için yana kaydır →</div>
@@ -163,15 +161,6 @@ body.reading .rd{display:flex}
   <div class="grid" id="grid"></div>
 </div>
 
-<!-- sayfa metni -->
-<style>
-.txtov .txt{max-width:720px;margin:0 auto 40px;white-space:pre-line;background:#f4f1e8;color:#222;border-radius:10px;padding:20px 22px;font-size:16px;line-height:1.7}
-</style>
-<div class="ov txtov" id="txtOv" role="dialog" aria-modal="true" aria-label="Sayfa metni">
-  <div class="ovbar"><h3 id="txtTitle">Sayfa metni</h3><button class="pill" id="txtClose">Kapat ✕</button></div>
-  <div style="padding:6px 14px"><div class="txt" id="txtBody">Yükleniyor…</div></div>
-</div>
-
 <!-- büyütme -->
 <style>
 .lb{display:none;position:fixed;inset:0;z-index:70;background:rgba(10,12,14,.97);overflow:auto;overscroll-behavior:contain}
@@ -185,12 +174,6 @@ body.reading .rd{display:flex}
   <div class="ovbar"><div class="g"><button class="pill" id="lbPrev">‹</button><button class="pill" id="lbNext">›</button></div><b id="lbNum"></b><button class="pill" id="lbClose">Kapat ✕</button></div>
   <img id="lbImg" alt="">
 </div>
-
-<style>
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:80;background:var(--lime);color:#1b2a12;font-weight:800;padding:9px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .3s}
-.toast.on{opacity:1}
-</style>
-<div class="toast" id="toast" role="status"></div>
 
 <script>
 const N=20, $=id=>document.getElementById(id), pad=n=>String(n).padStart(2,'0');
@@ -272,21 +255,11 @@ $('prev').onclick=()=>go(cur-1);
 $('next').onclick=()=>go(cur+1);
 addEventListener('resize',()=>{if(reading())go(cur,false);});
 
-/* ızgara, metin, paylaş */
+/* ızgara */
 function closeOv(){document.querySelectorAll('.ov.on,.lb.on').forEach(o=>o.classList.remove('on','big'));lock();}
 $('gridBtn').onclick=()=>{$('grid').querySelectorAll('button').forEach(b=>b.classList.toggle('cur',+b.dataset.go===cur));$('gridOv').classList.add('on');lock();const c=$('grid').querySelector('.cur');if(c)c.scrollIntoView({block:'center'});};
 $('gridClose').onclick=closeOv;
 $('grid').onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;closeOv();go(+b.dataset.go,false);};
-let TEXT=null;
-fetch('metin.json').then(r=>r.json()).then(j=>TEXT=j).catch(()=>{});
-$('txtBtn').onclick=()=>{$('txtTitle').textContent='Sayfa '+cur+' · metin';$('txtBody').textContent=TEXT?(TEXT[cur-1]||'Bu sayfada metin yok.'):'Metin yüklenemedi.';$('txtOv').classList.add('on');$('txtOv').scrollTop=0;lock();};
-$('txtClose').onclick=closeOv;
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800);}
-$('shareBtn').onclick=async()=>{
- const url=location.href.split('#')[0]+'#s'+cur, title='Deep Not · Kasım 2026 · Sayfa '+cur;
- try{if(navigator.share){await navigator.share({title,url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
- try{await navigator.clipboard.writeText(url);toast('Sayfa linki kopyalandı');}catch(_){toast(url);}
-};
 
 /* büyütme */
 const lb=$('lb'),lbImg=$('lbImg');let lp=1;
